@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#b91c1c" />
+  <title>Suivi Dons & Ferritine</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #b91c1c;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 760px;
+      margin-inline: auto;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 16px; }
+    .grid { display: grid; gap: 12px; }
+    @media (min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    h2 { font-size: 1rem; margin: 0 0 10px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      margin-top: 4px;
+      background: #fff;
+    }
+    button {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; }
+    button.danger { background: #991b1b; padding: 5px 9px; font-size: 0.8rem; margin-top: 0; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .status { font-size: 0.9rem; padding: 10px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      
+      font-size: 0.9rem;
+    }
+    li:last-child { border-bottom: 0; }
+    svg { width: 100%; height: 210px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Suivi Dons du sang & Ferritine</h1>
+  <p class="sub">Stockage local uniquement (IndexedDB). Pense à exporter un JSON régulièrement.</p>
+
+  <div class="card">
+    <div id="eligibilityBox" class="status">Chargement...</div>
+    <p class="hint">Indicatif uniquement : la validation finale appartient toujours au médecin de collecte.</p>
+  </div>
+
+  <div class="grid grid-2">
+    <form class="card" id="donationForm">
+      <h2>Ajouter un don</h2>
+      <label>Date
+        <input type="date" name="date" required />
+      </label>
+      <label>Type
+        <select name="type">
+          <option value="sang_total">Sang total</option>
+          <option value="plasma">Plasma</option>
+          <option value="plaquettes">Plaquettes</option>
+        </select>
+      </label>
+      <label>Lieu
+        <input type="text" name="lieu" placeholder="Maison du don..." />
+      </label>
+      <label>Notes
+        <input type="text" name="notes" />
+      </label>
+      <button type="submit">Enregistrer le don</button>
+    </form>
+
+    <form class="card" id="ferritinForm">
+      <h2>Ajouter une ferritine</h2>
+      <label>Date de prise de sang
+        <input type="date" name="date" required />
+      </label>
+      <label>Valeur (ng/mL ou µg/L)
+        <input type="number" step="0.1" name="value_ng_ml" required />
+      </label>
+      <div class="grid grid-2">
+        <label>Borne min labo
+          <input type="number" step="0.1" name="lab_ref_min" placeholder="ex: 30" />
+        </label>
+        <label>Borne max labo
+          <input type="number" step="0.1" name="lab_ref_max" placeholder="ex: 400" />
+        </label>
+      </div>
+      <label>Notes
+        <input type="text" name="notes" />
+      </label>
+      <button type="submit">Enregistrer la ferritine</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Courbe de ferritine (repères dons en rouge)</h2>
+    <svg id="chart" viewBox="0 0 600 210" role="img" aria-label="Courbe de ferritine"></svg>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Historique des dons</h2>
+      <ul id="donationsList"></ul>
+    </div>
+    <div class="card">
+      <h2>Historique ferritine</h2>
+      <ul id="ferritinList"></ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Sauvegarde locale</h2>
+    <div class="row-actions">
+      <button type="button" class="secondary" id="exportBtn">Exporter JSON</button>
+      <label class="secondary" style="padding:10px 14px;border-radius:8px;color:#fff;cursor:pointer;margin:0;font-weight:600;">
+        Importer JSON
+        <input type="file" id="importInput" accept="application/json" hidden />
+      </label>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
