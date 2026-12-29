@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#be185d" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <title>Suivi Dons du Sang &amp; Ferritine</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -13,7 +14,6 @@
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
     }
 
-    /* Info-bulle flottante pour le graphique SVG */
     .chart-tooltip {
       position: fixed;
       pointer-events: none;
@@ -25,7 +25,6 @@
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
   <div class="max-w-5xl mx-auto px-4 py-6 sm:px-6 space-y-6">
-    <!-- 1. Bandeau supérieur rose vif / soutenu -->
     <header class="rounded-2xl bg-gradient-to-r from-pink-600 via-rose-600 to-pink-700 text-white p-6 sm:p-8 shadow-lg border border-pink-400/40">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -64,9 +63,8 @@
       </div>
     </header>
 
-    <!-- Zone de notification non bloquante (remplace alert/confirm) -->
     <div id="toastBox" class="hidden rounded-xl px-4 py-3 text-sm font-medium border" role="status"></div>
-    <!-- 2. Formulaires : ajout d'un don (date + quantité optionnelle en mL) et mesure de ferritine dédiée -->
+
     <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
       <form id="donationForm" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex items-center justify-between">
@@ -159,7 +157,6 @@
       </form>
     </section>
 
-    <!-- 5. Graphique SVG : abscisse = jours, ordonnée = ferritine (µg/L), barres verticales rouges = dons -->
     <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -186,7 +183,6 @@
       </div>
     </section>
 
-    <!-- 3. Historique des dons (modifier la date ou supprimer) + gestion des points de ferritine -->
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
         <div class="flex items-center justify-between">
@@ -209,26 +205,22 @@
     </section>
   </div>
 
-  <!-- Info-bulle flottante -->
   <div id="chartTooltip" class="chart-tooltip opacity-0 bg-slate-900 text-white text-xs font-medium px-3 py-2 rounded-lg shadow-xl border border-slate-700"></div>
 
   <script>
     (function () {
       'use strict';
 
-      // Clé unique de stockage local
       const STORAGE_KEY = 'don_du_sang_state_v1';
 
-      // Dons historiques issus de l'agenda (pré-remplis si localStorage est vide)
       const DEFAULT_DONATIONS = [
-        { id: 'don-2020-10-08', date: '2020-10-08' },
-        { id: 'don-2021-03-22', date: '2021-03-22' },
-        { id: 'don-2022-02-18', date: '2022-02-18' },
-        { id: 'don-2024-04-03', date: '2024-04-03' },
-        { id: 'don-2025-11-04', date: '2025-11-04' }
+        { id: 'don-2020-10-08', date: '2020-10-08', volumeMl: null },
+        { id: 'don-2021-03-22', date: '2021-03-22', volumeMl: null },
+        { id: 'don-2022-02-18', date: '2022-02-18', volumeMl: null },
+        { id: 'don-2024-04-03', date: '2024-04-03', volumeMl: null },
+        { id: 'don-2025-11-04', date: '2025-11-04', volumeMl: null }
       ];
 
-      // Exemples indicatifs non médicaux (modifiables ou supprimables)
       const DEFAULT_FERRITIN = [
         { id: 'fer-2020-10-01', date: '2020-10-01', value: 78, sample: true },
         { id: 'fer-2021-06-15', date: '2021-06-15', value: 54, sample: true },
@@ -237,21 +229,12 @@
         { id: 'fer-2025-10-20', date: '2025-10-20', value: 59, sample: true }
       ];
 
-      // État en mémoire
-      let state = {
-        donations: [],
-        ferritin: []
-      };
-
-      // État d'édition inline pour un don ou un point de ferritine
+      let state = { donations: [], ferritin: [] };
       let editingDonationId = null;
       let editingFerritinId = null;
-
-      // État de confirmation en 2 clics pour éviter confirm()
       let pendingResetConfirm = false;
       let resetConfirmTimer = null;
 
-      // Références DOM
       const daysBannerValue = document.getElementById('daysBannerValue');
       const daysBannerSub = document.getElementById('daysBannerSub');
       const toastBox = document.getElementById('toastBox');
@@ -315,6 +298,36 @@
         };
       }
 
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function normalizeDonations(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        return rawList
+          .filter((d) => d && isValidDateIso(d.date))
+          .map((d) => {
+            const vol = Number(d.volumeMl);
+            return {
+              id: String(d.id || createId('don')),
+              date: d.date,
+              volumeMl: d.volumeMl != null && d.volumeMl !== '' && Number.isFinite(vol) && vol > 0 ? vol : null
+            };
+          });
+      }
+
+      function normalizeFerritin(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        return rawList
+          .filter((f) => f && isValidDateIso(f.date) && Number.isFinite(Number(f.value)) && Number(f.value) >= 0)
+          .map((f) => ({
+            id: String(f.id || createId('fer')),
+            date: f.date,
+            value: Number(f.value),
+            sample: Boolean(f.sample)
+          }));
+      }
+
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -324,19 +337,26 @@
             return;
           }
           const parsed = JSON.parse(raw);
-          const donations = Array.isArray(parsed.donations)
-            ? parsed.donations
-                .filter((d) => d && isValidDateIso(d.date))
-                .map((d) => {
-                  const vol = Number(d.volumeMl);
-                  return {
-                    id: String(d.id || createId('don')),
-                    date: d.date,
-                    volumeMl: d.volumeMl != null && d.volumeMl !== '' && Number.isFinite(vol) && vol > 0 ? vol : null
-                  };
-                })
-            : [];
-          const ferritin = Array.isArray(parsed.ferritin)
+          state = {
+            donations: normalizeDonations(parsed.donations),
+            ferritin: normalizeFerritin(parsed.ferritin)
+          };
+        } catch (err) {
+          state = cloneDefaults();
+          saveState();
+        }
+      }
+
+      function renderBanner() {
+        if (!state.donations.length) {
+          daysBannerValue.textContent = 'Aucun don enregistré';
+          daysBannerSub.textContent = 'Ajoutez un don pour calculer le délai.';
+          return;
+        }
+        const sorted = [...state.donations].sort((a, b) => b.date.localeCompare(a.date));
+        const latest = sorted[0];
+        const diffDays = Math.max(0, Math.round((parseDateMs(todayIso()) - parseDateMs(latest.date)) / 86400000));
+        daysBannerValue.textContent = `${diffDays} jour${diffDays > 1 ? 's' : ''} sans don`;
         daysBannerSub.textContent = `Dernier don : ${formatDateFr(latest.date)} · Total : ${state.donations.length} don${state.donations.length > 1 ? 's' : ''}`;
       }
 
@@ -434,36 +454,6 @@
               volBadge.textContent = `${don.volumeMl} mL`;
               info.appendChild(volBadge);
             }
-              don.date = input.value;
-              editingDonationId = null;
-              saveState();
-              renderAll();
-              showToast('Date du don mise à jour.', 'success');
-            });
-
-            const cancelBtn = document.createElement('button');
-            cancelBtn.type = 'button';
-            cancelBtn.textContent = 'Annuler';
-            cancelBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold';
-            cancelBtn.addEventListener('click', () => {
-              editingDonationId = null;
-              renderDonationsList();
-            });
-
-            actions.append(saveBtn, cancelBtn);
-            li.append(input, actions);
-          } else {
-            const info = document.createElement('div');
-            info.className = 'flex items-center gap-2.5';
-
-            const bar = document.createElement('span');
-            bar.className = 'inline-block w-1.5 h-5 rounded-full bg-rose-600';
-
-            const dateLabel = document.createElement('span');
-            dateLabel.className = 'text-sm font-semibold text-slate-900';
-            dateLabel.textContent = formatDateFr(don.date);
-
-            info.append(bar, dateLabel);
 
             const actions = document.createElement('div');
             actions.className = 'flex items-center gap-2';
@@ -671,7 +661,6 @@
         const xOf = (iso) => pad.left + ((parseDateMs(iso) - minMs) / spanMs) * plotW;
         const yOf = (val) => pad.top + plotH - (val / maxVal) * plotH;
 
-        // Grille horizontale + graduations Y (ferritine µg/L)
         const yTicks = 5;
         for (let i = 0; i <= yTicks; i++) {
           const tickVal = (maxVal / yTicks) * i;
@@ -699,7 +688,6 @@
           chartSvg.appendChild(label);
         }
 
-        // Titre axe Y
         const yTitle = createSvgEl('text', {
           x: 16,
           y: pad.top + plotH / 2,
@@ -712,7 +700,6 @@
         yTitle.textContent = 'Ferritine (µg/L)';
         chartSvg.appendChild(yTitle);
 
-        // Axes principaux
         chartSvg.appendChild(
           createSvgEl('line', {
             x1: pad.left,
@@ -734,11 +721,9 @@
           })
         );
 
-        // Barres verticales rouges pour chaque don du sang
         donationsSorted.forEach((don) => {
           const x = xOf(don.date);
 
-          // Barre visible
           chartSvg.appendChild(
             createSvgEl('line', {
               x1: x,
@@ -751,13 +736,15 @@
             })
           );
 
-          // Zone de survol / clic élargie
           const hit = createSvgEl('line', {
             x1: x,
             y1: pad.top,
             x2: x,
             y2: pad.top + plotH,
             stroke: 'transparent',
+            'stroke-width': 14,
+            class: 'cursor-pointer'
+          });
           const tooltipHtml =
             don.volumeMl != null
               ? `Don · <strong>${formatDateFr(don.date)}</strong> (${don.volumeMl} mL)`
@@ -768,7 +755,6 @@
           chartSvg.appendChild(hit);
         });
 
-        // Courbe de ferritine
         if (ferritinSorted.length > 1) {
           const pts = ferritinSorted.map((f) => `${xOf(f.date)},${yOf(f.value)}`).join(' ');
           chartSvg.appendChild(
@@ -782,7 +768,6 @@
           );
         }
 
-        // Points de ferritine
         ferritinSorted.forEach((f) => {
           const cx = xOf(f.date);
           const cy = yOf(f.value);
@@ -802,7 +787,6 @@
           chartSvg.appendChild(dot);
         });
 
-        // Graduations axe X (jours / dates)
         const xTicks = 5;
         for (let i = 0; i <= xTicks; i++) {
           const tMs = minMs + (spanMs / xTicks) * i;
@@ -839,7 +823,7 @@
         renderFerritinList();
         renderChart();
       }
-      // Ajout d'un don (avec quantité optionnelle en mL)
+
       donationForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const dateVal = document.getElementById('donationDate').value;
@@ -861,7 +845,6 @@
         }
 
         state.donations.push({ id: createId('don'), date: dateVal, volumeMl });
-
         saveState();
         renderAll();
         donationForm.reset();
@@ -869,7 +852,6 @@
         showToast('Don enregistré.', 'success');
       });
 
-      // Ajout d'une mesure de ferritine dédiée
       ferritinForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const dateVal = document.getElementById('ferritinDate').value;
@@ -888,7 +870,6 @@
         showToast('Mesure de ferritine enregistrée.', 'success');
       });
 
-      // Export JSON
       exportJsonBtn.addEventListener('click', () => {
         const blob = new Blob(
           [JSON.stringify({ exported_at: new Date().toISOString(), ...state }, null, 2)],
@@ -903,36 +884,15 @@
         showToast('Export JSON téléchargé.', 'success');
       });
 
-      // Import JSON
       importJsonInput.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         try {
           const parsed = JSON.parse(await file.text());
-          const nextDonations = Array.isArray(parsed.donations)
-            ? parsed.donations
-                .filter((d) => d && isValidDateIso(d.date))
-                .map((d) => {
-                  const vol = Number(d.volumeMl);
-                  return {
-                    id: String(d.id || createId('don')),
-                    date: d.date,
-                    volumeMl: d.volumeMl != null && d.volumeMl !== '' && Number.isFinite(vol) && vol > 0 ? vol : null
-                  };
-                })
-            : state.donations;
-          const nextFerritin = Array.isArray(parsed.ferritin)
-            ? parsed.ferritin
-                .filter((f) => f && isValidDateIso(f.date) && Number.isFinite(Number(f.value)) && Number(f.value) >= 0)
-                .map((f) => ({
-                  id: String(f.id || createId('fer')),
-                  date: f.date,
-                  value: Number(f.value),
-                  sample: Boolean(f.sample)
-                }))
-            : state.ferritin;
-
-          state = { donations: nextDonations, ferritin: nextFerritin };
+          state = {
+            donations: parsed.donations ? normalizeDonations(parsed.donations) : state.donations,
+            ferritin: parsed.ferritin ? normalizeFerritin(parsed.ferritin) : state.ferritin
+          };
           saveState();
           renderAll();
           showToast('Import JSON effectué.', 'success');
@@ -943,7 +903,6 @@
         }
       });
 
-      // Réinitialisation en 2 clics (sans confirm())
       resetDefaultsBtn.addEventListener('click', () => {
         if (!pendingResetConfirm) {
           pendingResetConfirm = true;
@@ -967,12 +926,17 @@
         showToast('Données réinitialisées aux valeurs par défaut.', 'success');
       });
 
-      // Initialisation
       const today = todayIso();
       document.getElementById('donationDate').value = today;
       document.getElementById('ferritinDate').value = today;
       loadState();
       renderAll();
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
     })();
   </script>
 </body>
