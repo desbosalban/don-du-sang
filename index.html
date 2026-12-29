@@ -30,7 +30,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p class="text-xs uppercase tracking-widest font-semibold text-pink-100">
-            Suivi personnel · Sang total uniquement
+            Suivi personnel
           </p>
           <h1 id="daysBannerValue" class="text-3xl sm:text-5xl font-extrabold tracking-tight mt-1">
             Chargement...
@@ -66,14 +66,13 @@
 
     <!-- Zone de notification non bloquante (remplace alert/confirm) -->
     <div id="toastBox" class="hidden rounded-xl px-4 py-3 text-sm font-medium border" role="status"></div>
-
-    <!-- 2. Formulaires : ajout d'un don (date + ferritine optionnelle) et mesure de ferritine dédiée -->
+    <!-- 2. Formulaires : ajout d'un don (date + quantité optionnelle en mL) et mesure de ferritine dédiée -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
       <form id="donationForm" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex items-center justify-between">
           <h2 class="text-lg font-bold text-slate-900">Ajouter un don du sang</h2>
           <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-            Sang total
+            Don
           </span>
         </div>
 
@@ -91,16 +90,17 @@
         </div>
 
         <div>
-          <label for="donationFerritin" class="block text-sm font-medium text-slate-700 mb-1">
-            Ferritine associée (optionnel, µg/L)
+          <label for="donationVolume" class="block text-sm font-medium text-slate-700 mb-1">
+            Quantité donnée (optionnel, mL)
           </label>
           <input
-            id="donationFerritin"
-            name="ferritin"
+            id="donationVolume"
+            name="volumeMl"
             type="number"
-            step="0.1"
-            min="0"
-            placeholder="Ex. 65"
+            step="10"
+            min="1"
+            max="1000"
+            placeholder="Ex. 450"
             class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
           />
         </div>
@@ -327,51 +327,17 @@
           const donations = Array.isArray(parsed.donations)
             ? parsed.donations
                 .filter((d) => d && isValidDateIso(d.date))
-                .map((d) => ({ id: String(d.id || createId('don')), date: d.date }))
+                .map((d) => {
+                  const vol = Number(d.volumeMl);
+                  return {
+                    id: String(d.id || createId('don')),
+                    date: d.date,
+                    volumeMl: d.volumeMl != null && d.volumeMl !== '' && Number.isFinite(vol) && vol > 0 ? vol : null
+                  };
+                })
             : [];
           const ferritin = Array.isArray(parsed.ferritin)
-            ? parsed.ferritin
-                .filter((f) => f && isValidDateIso(f.date) && Number.isFinite(Number(f.value)) && Number(f.value) >= 0)
-                .map((f) => ({
-                  id: String(f.id || createId('fer')),
-                  date: f.date,
-                  value: Number(f.value),
-                  sample: Boolean(f.sample)
-                }))
-            : [];
-
-          state = { donations, ferritin };
-        } catch (err) {
-          showToast('Lecture du stockage local impossible, chargement des valeurs par défaut.', 'error');
-          state = cloneDefaults();
-        }
-      }
-
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-          showToast('Impossible de sauvegarder dans localStorage.', 'error');
-        }
-      }
-
-      function renderBanner() {
-        if (!state.donations.length) {
-          daysBannerValue.textContent = 'Aucun don enregistré';
-          daysBannerSub.textContent = 'Ajoutez une date de don ci-dessous pour calculer le délai.';
-          return;
-        }
-
-        const sorted = [...state.donations].sort((a, b) => b.date.localeCompare(a.date));
-        const latest = sorted[0];
-        const diffDays = Math.max(0, Math.round((parseDateMs(todayIso()) - parseDateMs(latest.date)) / 86400000));
-
-        daysBannerValue.textContent =
-          diffDays === 0
-            ? "Don effectué aujourd'hui"
-            : `${diffDays} jour${diffDays > 1 ? 's' : ''} sans don`;
-
-        daysBannerSub.textContent = `Dernier don de sang total : ${formatDateFr(latest.date)} · Total : ${state.donations.length} don${state.donations.length > 1 ? 's' : ''}`;
+        daysBannerSub.textContent = `Dernier don : ${formatDateFr(latest.date)} · Total : ${state.donations.length} don${state.donations.length > 1 ? 's' : ''}`;
       }
 
       function renderDonationsList() {
@@ -389,10 +355,24 @@
           li.className = 'py-3 flex flex-wrap items-center justify-between gap-2';
 
           if (editingDonationId === don.id) {
+            const inputsWrap = document.createElement('div');
+            inputsWrap.className = 'flex flex-wrap items-center gap-2';
+
             const input = document.createElement('input');
             input.type = 'date';
             input.value = don.date;
             input.className = 'rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500';
+
+            const volumeInput = document.createElement('input');
+            volumeInput.type = 'number';
+            volumeInput.step = '10';
+            volumeInput.min = '1';
+            volumeInput.max = '1000';
+            volumeInput.placeholder = 'mL (optionnel)';
+            volumeInput.value = don.volumeMl != null ? String(don.volumeMl) : '';
+            volumeInput.className = 'w-32 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500';
+
+            inputsWrap.append(input, volumeInput);
 
             const actions = document.createElement('div');
             actions.className = 'flex items-center gap-2';
@@ -406,6 +386,54 @@
                 showToast('Date invalide.', 'error');
                 return;
               }
+              const rawVol = volumeInput.value.trim();
+              let nextVol = null;
+              if (rawVol !== '') {
+                const parsedVol = Number(rawVol);
+                if (!Number.isFinite(parsedVol) || parsedVol <= 0) {
+                  showToast('Quantité en mL invalide.', 'error');
+                  return;
+                }
+                nextVol = parsedVol;
+              }
+              don.date = input.value;
+              don.volumeMl = nextVol;
+              editingDonationId = null;
+              saveState();
+              renderAll();
+              showToast('Don mis à jour.', 'success');
+            });
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.textContent = 'Annuler';
+            cancelBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold';
+            cancelBtn.addEventListener('click', () => {
+              editingDonationId = null;
+              renderDonationsList();
+            });
+
+            actions.append(saveBtn, cancelBtn);
+            li.append(inputsWrap, actions);
+          } else {
+            const info = document.createElement('div');
+            info.className = 'flex items-center gap-2.5';
+
+            const bar = document.createElement('span');
+            bar.className = 'inline-block w-1.5 h-5 rounded-full bg-rose-600';
+
+            const dateLabel = document.createElement('span');
+            dateLabel.className = 'text-sm font-semibold text-slate-900';
+            dateLabel.textContent = formatDateFr(don.date);
+
+            info.append(bar, dateLabel);
+
+            if (don.volumeMl != null) {
+              const volBadge = document.createElement('span');
+              volBadge.className = 'text-xs font-medium px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+              volBadge.textContent = `${don.volumeMl} mL`;
+              info.appendChild(volBadge);
+            }
               don.date = input.value;
               editingDonationId = null;
               saveState();
@@ -730,10 +758,10 @@
             x2: x,
             y2: pad.top + plotH,
             stroke: 'transparent',
-            'stroke-width': 14,
-            class: 'cursor-pointer'
-          });
-          const tooltipHtml = `Don du sang · <strong>${formatDateFr(don.date)}</strong>`;
+          const tooltipHtml =
+            don.volumeMl != null
+              ? `Don · <strong>${formatDateFr(don.date)}</strong> (${don.volumeMl} mL)`
+              : `Don · <strong>${formatDateFr(don.date)}</strong>`;
           hit.addEventListener('pointerenter', (e) => positionTooltip(e.clientX, e.clientY, tooltipHtml));
           hit.addEventListener('pointermove', (e) => positionTooltip(e.clientX, e.clientY, tooltipHtml));
           hit.addEventListener('pointerleave', hideTooltip);
@@ -811,28 +839,28 @@
         renderFerritinList();
         renderChart();
       }
-
-      // Ajout d'un don (avec ferritine optionnelle)
+      // Ajout d'un don (avec quantité optionnelle en mL)
       donationForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const dateVal = document.getElementById('donationDate').value;
-        const ferrValRaw = document.getElementById('donationFerritin').value.trim();
+        const volRaw = document.getElementById('donationVolume').value.trim();
 
         if (!isValidDateIso(dateVal)) {
           showToast('Veuillez saisir une date de don valide.', 'error');
           return;
         }
 
-        state.donations.push({ id: createId('don'), date: dateVal });
-
-        if (ferrValRaw !== '') {
-          const ferrVal = Number(ferrValRaw);
-          if (!Number.isFinite(ferrVal) || ferrVal < 0) {
-            showToast('Le taux de ferritine optionnel est invalide.', 'error');
+        let volumeMl = null;
+        if (volRaw !== '') {
+          const parsedVol = Number(volRaw);
+          if (!Number.isFinite(parsedVol) || parsedVol <= 0) {
+            showToast('La quantité optionnelle en mL est invalide.', 'error');
             return;
           }
-          state.ferritin.push({ id: createId('fer'), date: dateVal, value: ferrVal, sample: false });
+          volumeMl = parsedVol;
         }
+
+        state.donations.push({ id: createId('don'), date: dateVal, volumeMl });
 
         saveState();
         renderAll();
@@ -884,7 +912,14 @@
           const nextDonations = Array.isArray(parsed.donations)
             ? parsed.donations
                 .filter((d) => d && isValidDateIso(d.date))
-                .map((d) => ({ id: String(d.id || createId('don')), date: d.date }))
+                .map((d) => {
+                  const vol = Number(d.volumeMl);
+                  return {
+                    id: String(d.id || createId('don')),
+                    date: d.date,
+                    volumeMl: d.volumeMl != null && d.volumeMl !== '' && Number.isFinite(vol) && vol > 0 ? vol : null
+                  };
+                })
             : state.donations;
           const nextFerritin = Array.isArray(parsed.ferritin)
             ? parsed.ferritin
