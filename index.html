@@ -1,162 +1,946 @@
+```html
 <!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#b91c1c" />
-  <title>Suivi Dons & Ferritine</title>
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#be185d" />
+  <title>Suivi Dons du Sang &amp; Ferritine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    :root {
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --accent: #b91c1c;
-      --border: #e2e8f0;
-    }
-    * { box-sizing: border-box; }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 16px;
-      max-width: 760px;
-      margin-inline: auto;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
     }
-    h1 { font-size: 1.35rem; margin: 0 0 4px; }
-    .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 16px; }
-    .grid { display: grid; gap: 12px; }
-    @media (min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 14px;
+
+    /* Info-bulle flottante pour le graphique SVG */
+    .chart-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 50;
+      transform: translate(-50%, calc(-100% - 10px));
+      transition: opacity 120ms ease;
     }
-    h2 { font-size: 1rem; margin: 0 0 10px; }
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
-    input, select, textarea {
-      width: 100%;
-      padding: 9px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.95rem;
-      margin-top: 4px;
-      background: #fff;
-    }
-    button {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border: 0;
-      border-radius: 8px;
-      background: var(--accent);
-      color: #fff;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.secondary { background: #334155; }
-    button.danger { background: #991b1b; padding: 5px 9px; font-size: 0.8rem; margin-top: 0; }
-    .row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .status { font-size: 0.9rem; padding: 10px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 9px 0;
-      border-bottom: 1px solid var(--border);
-      
-      font-size: 0.9rem;
-    }
-    li:last-child { border-bottom: 0; }
-    svg { width: 100%; height: 210px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
-    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
   </style>
 </head>
-<body>
-  <h1>Suivi Dons du sang & Ferritine</h1>
-  <p class="sub">Stockage local uniquement (IndexedDB). Pense à exporter un JSON régulièrement.</p>
-
-  <div class="card">
-    <div id="eligibilityBox" class="status">Chargement...</div>
-    <p class="hint">Indicatif uniquement : la validation finale appartient toujours au médecin de collecte.</p>
-  </div>
-
-  <div class="grid grid-2">
-    <form class="card" id="donationForm">
-      <h2>Ajouter un don</h2>
-      <label>Date
-        <input type="date" name="date" required />
-      </label>
-      <label>Type
-        <select name="type">
-          <option value="sang_total">Sang total</option>
-          <option value="plasma">Plasma</option>
-          <option value="plaquettes">Plaquettes</option>
-        </select>
-      </label>
-      <label>Lieu
-        <input type="text" name="lieu" placeholder="Maison du don..." />
-      </label>
-      <label>Notes
-        <input type="text" name="notes" />
-      </label>
-      <button type="submit">Enregistrer le don</button>
-    </form>
-
-    <form class="card" id="ferritinForm">
-      <h2>Ajouter une ferritine</h2>
-      <label>Date de prise de sang
-        <input type="date" name="date" required />
-      </label>
-      <label>Valeur (ng/mL ou µg/L)
-        <input type="number" step="0.1" name="value_ng_ml" required />
-      </label>
-      <div class="grid grid-2">
-        <label>Borne min labo
-          <input type="number" step="0.1" name="lab_ref_min" placeholder="ex: 30" />
-        </label>
-        <label>Borne max labo
-          <input type="number" step="0.1" name="lab_ref_max" placeholder="ex: 400" />
-        </label>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <div class="max-w-5xl mx-auto px-4 py-6 sm:px-6 space-y-6">
+    <!-- 1. Bandeau supérieur rose vif / soutenu -->
+    <header class="rounded-2xl bg-gradient-to-r from-pink-600 via-rose-600 to-pink-700 text-white p-6 sm:p-8 shadow-lg border border-pink-400/40">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase tracking-widest font-semibold text-pink-100">
+            Suivi personnel · Sang total uniquement
+          </p>
+          <h1 id="daysBannerValue" class="text-3xl sm:text-5xl font-extrabold tracking-tight mt-1">
+            Chargement...
+          </h1>
+          <p id="daysBannerSub" class="text-sm sm:text-base text-pink-100 mt-2">
+            Calcul basé sur votre don le plus récent.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            id="exportJsonBtn"
+            class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-[0.99] text-white text-sm font-semibold border border-white/30 transition"
+          >
+            Exporter JSON
+          </button>
+          <label
+            class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-[0.99] text-white text-sm font-semibold border border-white/30 transition cursor-pointer"
+          >
+            Importer JSON
+            <input type="file" id="importJsonInput" accept="application/json" class="hidden" />
+          </label>
+          <button
+            type="button"
+            id="resetDefaultsBtn"
+            class="px-4 py-2.5 rounded-xl bg-slate-950/35 hover:bg-slate-950/50 active:scale-[0.99] text-white text-sm font-semibold border border-white/20 transition"
+          >
+            Réinitialiser
+          </button>
+        </div>
       </div>
-      <label>Notes
-        <input type="text" name="notes" />
-      </label>
-      <button type="submit">Enregistrer la ferritine</button>
-    </form>
+    </header>
+
+    <!-- Zone de notification non bloquante (remplace alert/confirm) -->
+    <div id="toastBox" class="hidden rounded-xl px-4 py-3 text-sm font-medium border" role="status"></div>
+
+    <!-- 2. Formulaires : ajout d'un don (date + ferritine optionnelle) et mesure de ferritine dédiée -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <form id="donationForm" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">Ajouter un don du sang</h2>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+            Sang total
+          </span>
+        </div>
+
+        <div>
+          <label for="donationDate" class="block text-sm font-medium text-slate-700 mb-1">
+            Date du don
+          </label>
+          <input
+            id="donationDate"
+            name="date"
+            type="date"
+            required
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+          />
+        </div>
+
+        <div>
+          <label for="donationFerritin" class="block text-sm font-medium text-slate-700 mb-1">
+            Ferritine associée (optionnel, µg/L)
+          </label>
+          <input
+            id="donationFerritin"
+            name="ferritin"
+            type="number"
+            step="0.1"
+            min="0"
+            placeholder="Ex. 65"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-semibold py-2.5 px-4 text-sm transition shadow-sm"
+        >
+          Enregistrer le don
+        </button>
+      </form>
+
+      <form id="ferritinForm" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">Ajouter une mesure de ferritine</h2>
+          <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+            µg/L
+          </span>
+        </div>
+
+        <div>
+          <label for="ferritinDate" class="block text-sm font-medium text-slate-700 mb-1">
+            Date de la prise de sang
+          </label>
+          <input
+            id="ferritinDate"
+            name="date"
+            type="date"
+            required
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-700"
+          />
+        </div>
+
+        <div>
+          <label for="ferritinValue" class="block text-sm font-medium text-slate-700 mb-1">
+            Taux de ferritine (µg/L)
+          </label>
+          <input
+            id="ferritinValue"
+            name="value"
+            type="number"
+            step="0.1"
+            min="0"
+            required
+            placeholder="Ex. 48"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-700"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold py-2.5 px-4 text-sm transition shadow-sm"
+        >
+          Enregistrer la ferritine
+        </button>
+      </form>
+    </section>
+
+    <!-- 5. Graphique SVG : abscisse = jours, ordonnée = ferritine (µg/L), barres verticales rouges = dons -->
+    <section class="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Ferritine &amp; jours de don</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Survolez ou touchez les points et barres verticales pour voir le détail.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-700">
+          <span class="inline-flex items-center gap-2">
+            <span class="inline-block w-3.5 h-0.5 bg-slate-900"></span>
+            Ferritine (µg/L)
+          </span>
+          <span class="inline-flex items-center gap-2">
+            <span class="inline-block w-1 h-4 rounded-full bg-rose-600"></span>
+            Don du sang
+          </span>
+        </div>
+      </div>
+
+      <div class="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60">
+        <svg id="chartSvg" viewBox="0 0 920 340" class="w-full h-auto block" role="img" aria-label="Graphique ferritine et dons du sang"></svg>
+      </div>
+    </section>
+
+    <!-- 3. Historique des dons (modifier la date ou supprimer) + gestion des points de ferritine -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">Historique des dons</h2>
+          <span id="donationsCount" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700">0</span>
+        </div>
+        <ul id="donationsList" class="divide-y divide-slate-100"></ul>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-slate-900">Mesures de ferritine</h2>
+          <span id="ferritinCount" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">0</span>
+        </div>
+        <p class="text-xs text-slate-500">
+          Exemples indicatifs non médicaux pré-remplis au premier lancement, modifiables ou supprimables.
+        </p>
+        <ul id="ferritinList" class="divide-y divide-slate-100"></ul>
+      </div>
+    </section>
   </div>
 
-  <div class="card">
-    <h2>Courbe de ferritine (repères dons en rouge)</h2>
-    <svg id="chart" viewBox="0 0 600 210" role="img" aria-label="Courbe de ferritine"></svg>
-  </div>
+  <!-- Info-bulle flottante -->
+  <div id="chartTooltip" class="chart-tooltip opacity-0 bg-slate-900 text-white text-xs font-medium px-3 py-2 rounded-lg shadow-xl border border-slate-700"></div>
 
-  <div class="grid grid-2">
-    <div class="card">
-      <h2>Historique des dons</h2>
-      <ul id="donationsList"></ul>
-    </div>
-    <div class="card">
-      <h2>Historique ferritine</h2>
-      <ul id="ferritinList"></ul>
-    </div>
-  </div>
+  <script>
+    (function () {
+      'use strict';
 
-  <div class="card">
-    <h2>Sauvegarde locale</h2>
-    <div class="row-actions">
-      <button type="button" class="secondary" id="exportBtn">Exporter JSON</button>
-      <label class="secondary" style="padding:10px 14px;border-radius:8px;color:#fff;cursor:pointer;margin:0;font-weight:600;">
-        Importer JSON
-        <input type="file" id="importInput" accept="application/json" hidden />
-      </label>
-    </div>
-  </div>
+      // Clé unique de stockage local
+      const STORAGE_KEY = 'don_du_sang_state_v1';
 
-  <script src="./app.js"></script>
+      // Dons historiques issus de l'agenda (pré-remplis si localStorage est vide)
+      const DEFAULT_DONATIONS = [
+        { id: 'don-2020-10-08', date: '2020-10-08' },
+        { id: 'don-2021-03-22', date: '2021-03-22' },
+        { id: 'don-2022-02-18', date: '2022-02-18' },
+        { id: 'don-2024-04-03', date: '2024-04-03' },
+        { id: 'don-2025-11-04', date: '2025-11-04' }
+      ];
+
+      // Exemples indicatifs non médicaux (modifiables ou supprimables)
+      const DEFAULT_FERRITIN = [
+        { id: 'fer-2020-10-01', date: '2020-10-01', value: 78, sample: true },
+        { id: 'fer-2021-06-15', date: '2021-06-15', value: 54, sample: true },
+        { id: 'fer-2022-05-10', date: '2022-05-10', value: 42, sample: true },
+        { id: 'fer-2024-03-20', date: '2024-03-20', value: 66, sample: true },
+        { id: 'fer-2025-10-20', date: '2025-10-20', value: 59, sample: true }
+      ];
+
+      // État en mémoire
+      let state = {
+        donations: [],
+        ferritin: []
+      };
+
+      // État d'édition inline pour un don ou un point de ferritine
+      let editingDonationId = null;
+      let editingFerritinId = null;
+
+      // État de confirmation en 2 clics pour éviter confirm()
+      let pendingResetConfirm = false;
+      let resetConfirmTimer = null;
+
+      // Références DOM
+      const daysBannerValue = document.getElementById('daysBannerValue');
+      const daysBannerSub = document.getElementById('daysBannerSub');
+      const toastBox = document.getElementById('toastBox');
+      const donationForm = document.getElementById('donationForm');
+      const ferritinForm = document.getElementById('ferritinForm');
+      const donationsList = document.getElementById('donationsList');
+      const ferritinList = document.getElementById('ferritinList');
+      const donationsCount = document.getElementById('donationsCount');
+      const ferritinCount = document.getElementById('ferritinCount');
+      const chartSvg = document.getElementById('chartSvg');
+      const chartTooltip = document.getElementById('chartTooltip');
+      const exportJsonBtn = document.getElementById('exportJsonBtn');
+      const importJsonInput = document.getElementById('importJsonInput');
+      const resetDefaultsBtn = document.getElementById('resetDefaultsBtn');
+
+      function createId(prefix) {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return `${prefix}-${window.crypto.randomUUID()}`;
+        }
+        return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function todayIso() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function isValidDateIso(str) {
+        return typeof str === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(str);
+      }
+
+      function parseDateMs(iso) {
+        const [y, m, d] = iso.split('-').map(Number);
+        return Date.UTC(y, m - 1, d);
+      }
+
+      function formatDateFr(iso) {
+        if (!isValidDateIso(iso)) return iso;
+        const [y, m, d] = iso.split('-');
+        return `${d}/${m}/${y}`;
+      }
+
+      function showToast(message, type) {
+        const styles = {
+          success: 'bg-emerald-50 text-emerald-900 border-emerald-200',
+          error: 'bg-red-50 text-red-900 border-red-200',
+          info: 'bg-slate-900 text-white border-slate-700'
+        };
+        toastBox.className = `rounded-xl px-4 py-3 text-sm font-medium border ${styles[type] || styles.info}`;
+        toastBox.textContent = message;
+        toastBox.classList.remove('hidden');
+      }
+
+      function cloneDefaults() {
+        return {
+          donations: DEFAULT_DONATIONS.map((d) => ({ ...d })),
+          ferritin: DEFAULT_FERRITIN.map((f) => ({ ...f }))
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            state = cloneDefaults();
+            saveState();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          const donations = Array.isArray(parsed.donations)
+            ? parsed.donations
+                .filter((d) => d && isValidDateIso(d.date))
+                .map((d) => ({ id: String(d.id || createId('don')), date: d.date }))
+            : [];
+          const ferritin = Array.isArray(parsed.ferritin)
+            ? parsed.ferritin
+                .filter((f) => f && isValidDateIso(f.date) && Number.isFinite(Number(f.value)) && Number(f.value) >= 0)
+                .map((f) => ({
+                  id: String(f.id || createId('fer')),
+                  date: f.date,
+                  value: Number(f.value),
+                  sample: Boolean(f.sample)
+                }))
+            : [];
+
+          state = { donations, ferritin };
+        } catch (err) {
+          showToast('Lecture du stockage local impossible, chargement des valeurs par défaut.', 'error');
+          state = cloneDefaults();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('Impossible de sauvegarder dans localStorage.', 'error');
+        }
+      }
+
+      function renderBanner() {
+        if (!state.donations.length) {
+          daysBannerValue.textContent = 'Aucun don enregistré';
+          daysBannerSub.textContent = 'Ajoutez une date de don ci-dessous pour calculer le délai.';
+          return;
+        }
+
+        const sorted = [...state.donations].sort((a, b) => b.date.localeCompare(a.date));
+        const latest = sorted[0];
+        const diffDays = Math.max(0, Math.round((parseDateMs(todayIso()) - parseDateMs(latest.date)) / 86400000));
+
+        daysBannerValue.textContent =
+          diffDays === 0
+            ? "Don effectué aujourd'hui"
+            : `${diffDays} jour${diffDays > 1 ? 's' : ''} sans don`;
+
+        daysBannerSub.textContent = `Dernier don de sang total : ${formatDateFr(latest.date)} · Total : ${state.donations.length} don${state.donations.length > 1 ? 's' : ''}`;
+      }
+
+      function renderDonationsList() {
+        const sorted = [...state.donations].sort((a, b) => b.date.localeCompare(a.date));
+        donationsCount.textContent = String(sorted.length);
+
+        if (!sorted.length) {
+          donationsList.innerHTML = '<li class="py-4 text-sm text-slate-500">Aucun don enregistré.</li>';
+          return;
+        }
+
+        donationsList.innerHTML = '';
+        sorted.forEach((don) => {
+          const li = document.createElement('li');
+          li.className = 'py-3 flex flex-wrap items-center justify-between gap-2';
+
+          if (editingDonationId === don.id) {
+            const input = document.createElement('input');
+            input.type = 'date';
+            input.value = don.date;
+            input.className = 'rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500';
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-2';
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.textContent = 'Valider';
+            saveBtn.className = 'px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold';
+            saveBtn.addEventListener('click', () => {
+              if (!isValidDateIso(input.value)) {
+                showToast('Date invalide.', 'error');
+                return;
+              }
+              don.date = input.value;
+              editingDonationId = null;
+              saveState();
+              renderAll();
+              showToast('Date du don mise à jour.', 'success');
+            });
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.textContent = 'Annuler';
+            cancelBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold';
+            cancelBtn.addEventListener('click', () => {
+              editingDonationId = null;
+              renderDonationsList();
+            });
+
+            actions.append(saveBtn, cancelBtn);
+            li.append(input, actions);
+          } else {
+            const info = document.createElement('div');
+            info.className = 'flex items-center gap-2.5';
+
+            const bar = document.createElement('span');
+            bar.className = 'inline-block w-1.5 h-5 rounded-full bg-rose-600';
+
+            const dateLabel = document.createElement('span');
+            dateLabel.className = 'text-sm font-semibold text-slate-900';
+            dateLabel.textContent = formatDateFr(don.date);
+
+            info.append(bar, dateLabel);
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-2';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.textContent = 'Modifier';
+            editBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition';
+            editBtn.addEventListener('click', () => {
+              editingDonationId = don.id;
+              renderDonationsList();
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.textContent = 'Supprimer';
+            delBtn.className = 'px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition';
+            delBtn.addEventListener('click', () => {
+              state.donations = state.donations.filter((d) => d.id !== don.id);
+              if (editingDonationId === don.id) editingDonationId = null;
+              saveState();
+              renderAll();
+              showToast('Don supprimé.', 'info');
+            });
+
+            actions.append(editBtn, delBtn);
+            li.append(info, actions);
+          }
+
+          donationsList.appendChild(li);
+        });
+      }
+
+      function renderFerritinList() {
+        const sorted = [...state.ferritin].sort((a, b) => b.date.localeCompare(a.date));
+        ferritinCount.textContent = String(sorted.length);
+
+        if (!sorted.length) {
+          ferritinList.innerHTML = '<li class="py-4 text-sm text-slate-500">Aucune mesure enregistrée.</li>';
+          return;
+        }
+
+        ferritinList.innerHTML = '';
+        sorted.forEach((entry) => {
+          const li = document.createElement('li');
+          li.className = 'py-3 flex flex-wrap items-center justify-between gap-2';
+
+          if (editingFerritinId === entry.id) {
+            const inputsWrap = document.createElement('div');
+            inputsWrap.className = 'flex flex-wrap items-center gap-2';
+
+            const dateInput = document.createElement('input');
+            dateInput.type = 'date';
+            dateInput.value = entry.date;
+            dateInput.className = 'rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm';
+
+            const valInput = document.createElement('input');
+            valInput.type = 'number';
+            valInput.step = '0.1';
+            valInput.min = '0';
+            valInput.value = String(entry.value);
+            valInput.className = 'w-24 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm';
+
+            inputsWrap.append(dateInput, valInput);
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-2';
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.textContent = 'Valider';
+            saveBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold';
+            saveBtn.addEventListener('click', () => {
+              const nextVal = Number(valInput.value);
+              if (!isValidDateIso(dateInput.value) || !Number.isFinite(nextVal) || nextVal < 0) {
+                showToast('Valeur ou date invalide.', 'error');
+                return;
+              }
+              entry.date = dateInput.value;
+              entry.value = nextVal;
+              entry.sample = false;
+              editingFerritinId = null;
+              saveState();
+              renderAll();
+              showToast('Mesure de ferritine mise à jour.', 'success');
+            });
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.textContent = 'Annuler';
+            cancelBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold';
+            cancelBtn.addEventListener('click', () => {
+              editingFerritinId = null;
+              renderFerritinList();
+            });
+
+            actions.append(saveBtn, cancelBtn);
+            li.append(inputsWrap, actions);
+          } else {
+            const info = document.createElement('div');
+            info.className = 'text-sm';
+
+            const strong = document.createElement('strong');
+            strong.className = 'text-slate-900 font-semibold';
+            strong.textContent = `${entry.value} µg/L`;
+
+            const dateSpan = document.createElement('span');
+            dateSpan.className = 'text-slate-500 ml-2';
+            dateSpan.textContent = formatDateFr(entry.date);
+
+            info.append(strong, dateSpan);
+
+            if (entry.sample) {
+              const badge = document.createElement('span');
+              badge.className = 'ml-2 text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+              badge.textContent = 'exemple';
+              info.appendChild(badge);
+            }
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-2';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.textContent = 'Modifier';
+            editBtn.className = 'px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition';
+            editBtn.addEventListener('click', () => {
+              editingFerritinId = entry.id;
+              renderFerritinList();
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.textContent = 'Supprimer';
+            delBtn.className = 'px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition';
+            delBtn.addEventListener('click', () => {
+              state.ferritin = state.ferritin.filter((f) => f.id !== entry.id);
+              if (editingFerritinId === entry.id) editingFerritinId = null;
+              saveState();
+              renderAll();
+              showToast('Mesure supprimée.', 'info');
+            });
+
+            actions.append(editBtn, delBtn);
+            li.append(info, actions);
+          }
+
+          ferritinList.appendChild(li);
+        });
+      }
+
+      function positionTooltip(clientX, clientY, htmlText) {
+        chartTooltip.innerHTML = htmlText;
+        chartTooltip.style.left = `${clientX}px`;
+        chartTooltip.style.top = `${clientY}px`;
+        chartTooltip.classList.remove('opacity-0');
+      }
+
+      function hideTooltip() {
+        chartTooltip.classList.add('opacity-0');
+      }
+
+      function createSvgEl(tag, attrs) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, String(v)));
+        return el;
+      }
+
+      function renderChart() {
+        chartSvg.innerHTML = '';
+
+        const W = 920;
+        const H = 340;
+        const pad = { top: 24, right: 28, bottom: 52, left: 62 };
+        const plotW = W - pad.left - pad.right;
+        const plotH = H - pad.top - pad.bottom;
+
+        const donationsSorted = [...state.donations].sort((a, b) => a.date.localeCompare(b.date));
+        const ferritinSorted = [...state.ferritin].sort((a, b) => a.date.localeCompare(b.date));
+
+        if (!donationsSorted.length && !ferritinSorted.length) {
+          const emptyText = createSvgEl('text', {
+            x: W / 2,
+            y: H / 2,
+            'text-anchor': 'middle',
+            fill: '#64748b',
+            'font-size': 15
+          });
+          emptyText.textContent = 'Ajoutez un don ou une mesure de ferritine pour afficher le graphique.';
+          chartSvg.appendChild(emptyText);
+          return;
+        }
+
+        const allDates = [
+          ...donationsSorted.map((d) => parseDateMs(d.date)),
+          ...ferritinSorted.map((f) => parseDateMs(f.date))
+        ];
+        const minMs = Math.min(...allDates);
+        const maxMs = Math.max(Math.max(...allDates), parseDateMs(todayIso()));
+        const spanMs = Math.max(maxMs - minMs, 86400000 * 30);
+
+        const values = ferritinSorted.map((f) => f.value);
+        const maxVal = values.length ? Math.max(100, ...values) * 1.15 : 120;
+
+        const xOf = (iso) => pad.left + ((parseDateMs(iso) - minMs) / spanMs) * plotW;
+        const yOf = (val) => pad.top + plotH - (val / maxVal) * plotH;
+
+        // Grille horizontale + graduations Y (ferritine µg/L)
+        const yTicks = 5;
+        for (let i = 0; i <= yTicks; i++) {
+          const tickVal = (maxVal / yTicks) * i;
+          const y = yOf(tickVal);
+
+          chartSvg.appendChild(
+            createSvgEl('line', {
+              x1: pad.left,
+              y1: y,
+              x2: W - pad.right,
+              y2: y,
+              stroke: '#e2e8f0',
+              'stroke-width': 1
+            })
+          );
+
+          const label = createSvgEl('text', {
+            x: pad.left - 10,
+            y: y + 4,
+            'text-anchor': 'end',
+            fill: '#475569',
+            'font-size': 12
+          });
+          label.textContent = `${Math.round(tickVal)}`;
+          chartSvg.appendChild(label);
+        }
+
+        // Titre axe Y
+        const yTitle = createSvgEl('text', {
+          x: 16,
+          y: pad.top + plotH / 2,
+          'text-anchor': 'middle',
+          fill: '#334155',
+          'font-size': 12,
+          'font-weight': 600,
+          transform: `rotate(-90 16 ${pad.top + plotH / 2})`
+        });
+        yTitle.textContent = 'Ferritine (µg/L)';
+        chartSvg.appendChild(yTitle);
+
+        // Axes principaux
+        chartSvg.appendChild(
+          createSvgEl('line', {
+            x1: pad.left,
+            y1: pad.top,
+            x2: pad.left,
+            y2: pad.top + plotH,
+            stroke: '#64748b',
+            'stroke-width': 1.5
+          })
+        );
+        chartSvg.appendChild(
+          createSvgEl('line', {
+            x1: pad.left,
+            y1: pad.top + plotH,
+            x2: W - pad.right,
+            y2: pad.top + plotH,
+            stroke: '#64748b',
+            'stroke-width': 1.5
+          })
+        );
+
+        // Barres verticales rouges pour chaque don du sang
+        donationsSorted.forEach((don) => {
+          const x = xOf(don.date);
+
+          // Barre visible
+          chartSvg.appendChild(
+            createSvgEl('line', {
+              x1: x,
+              y1: pad.top,
+              x2: x,
+              y2: pad.top + plotH,
+              stroke: '#e11d48',
+              'stroke-width': 2.5,
+              'stroke-opacity': 0.85
+            })
+          );
+
+          // Zone de survol / clic élargie
+          const hit = createSvgEl('line', {
+            x1: x,
+            y1: pad.top,
+            x2: x,
+            y2: pad.top + plotH,
+            stroke: 'transparent',
+            'stroke-width': 14,
+            class: 'cursor-pointer'
+          });
+          const tooltipHtml = `Don du sang · <strong>${formatDateFr(don.date)}</strong>`;
+          hit.addEventListener('pointerenter', (e) => positionTooltip(e.clientX, e.clientY, tooltipHtml));
+          hit.addEventListener('pointermove', (e) => positionTooltip(e.clientX, e.clientY, tooltipHtml));
+          hit.addEventListener('pointerleave', hideTooltip);
+          chartSvg.appendChild(hit);
+        });
+
+        // Courbe de ferritine
+        if (ferritinSorted.length > 1) {
+          const pts = ferritinSorted.map((f) => `${xOf(f.date)},${yOf(f.value)}`).join(' ');
+          chartSvg.appendChild(
+            createSvgEl('polyline', {
+              fill: 'none',
+              stroke: '#0f172a',
+              'stroke-width': 2.5,
+              'stroke-linejoin': 'round',
+              points: pts
+            })
+          );
+        }
+
+        // Points de ferritine
+        ferritinSorted.forEach((f) => {
+          const cx = xOf(f.date);
+          const cy = yOf(f.value);
+          const dot = createSvgEl('circle', {
+            cx,
+            cy,
+            r: 5.5,
+            fill: '#0f172a',
+            stroke: '#ffffff',
+            'stroke-width': 2,
+            class: 'cursor-pointer'
+          });
+          const tooltipHtml = `Ferritine · <strong>${f.value} µg/L</strong> (${formatDateFr(f.date)})`;
+          dot.addEventListener('pointerenter', (e) => positionTooltip(e.clientX, e.clientY, tooltipHtml));
+          dot.addEventListener('pointermove', (e) => positionTooltip(e.clientX, e.clientY, tooltipHtml));
+          dot.addEventListener('pointerleave', hideTooltip);
+          chartSvg.appendChild(dot);
+        });
+
+        // Graduations axe X (jours / dates)
+        const xTicks = 5;
+        for (let i = 0; i <= xTicks; i++) {
+          const tMs = minMs + (spanMs / xTicks) * i;
+          const x = pad.left + (i / xTicks) * plotW;
+          const d = new Date(tMs);
+          const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+
+          const lbl = createSvgEl('text', {
+            x,
+            y: pad.top + plotH + 22,
+            'text-anchor': i === 0 ? 'start' : i === xTicks ? 'end' : 'middle',
+            fill: '#475569',
+            'font-size': 12
+          });
+          lbl.textContent = formatDateFr(iso);
+          chartSvg.appendChild(lbl);
+        }
+
+        const xTitle = createSvgEl('text', {
+          x: pad.left + plotW / 2,
+          y: H - 8,
+          'text-anchor': 'middle',
+          fill: '#334155',
+          'font-size': 12,
+          'font-weight': 600
+        });
+        xTitle.textContent = 'Jours (dates)';
+        chartSvg.appendChild(xTitle);
+      }
+
+      function renderAll() {
+        renderBanner();
+        renderDonationsList();
+        renderFerritinList();
+        renderChart();
+      }
+
+      // Ajout d'un don (avec ferritine optionnelle)
+      donationForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dateVal = document.getElementById('donationDate').value;
+        const ferrValRaw = document.getElementById('donationFerritin').value.trim();
+
+        if (!isValidDateIso(dateVal)) {
+          showToast('Veuillez saisir une date de don valide.', 'error');
+          return;
+        }
+
+        state.donations.push({ id: createId('don'), date: dateVal });
+
+        if (ferrValRaw !== '') {
+          const ferrVal = Number(ferrValRaw);
+          if (!Number.isFinite(ferrVal) || ferrVal < 0) {
+            showToast('Le taux de ferritine optionnel est invalide.', 'error');
+            return;
+          }
+          state.ferritin.push({ id: createId('fer'), date: dateVal, value: ferrVal, sample: false });
+        }
+
+        saveState();
+        renderAll();
+        donationForm.reset();
+        document.getElementById('donationDate').value = todayIso();
+        showToast('Don enregistré.', 'success');
+      });
+
+      // Ajout d'une mesure de ferritine dédiée
+      ferritinForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dateVal = document.getElementById('ferritinDate').value;
+        const val = Number(document.getElementById('ferritinValue').value);
+
+        if (!isValidDateIso(dateVal) || !Number.isFinite(val) || val < 0) {
+          showToast('Veuillez saisir une date et un taux de ferritine valides.', 'error');
+          return;
+        }
+
+        state.ferritin.push({ id: createId('fer'), date: dateVal, value: val, sample: false });
+        saveState();
+        renderAll();
+        ferritinForm.reset();
+        document.getElementById('ferritinDate').value = todayIso();
+        showToast('Mesure de ferritine enregistrée.', 'success');
+      });
+
+      // Export JSON
+      exportJsonBtn.addEventListener('click', () => {
+        const blob = new Blob(
+          [JSON.stringify({ exported_at: new Date().toISOString(), ...state }, null, 2)],
+          { type: 'application/json' }
+        );
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dons-ferritine-${todayIso()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Export JSON téléchargé.', 'success');
+      });
+
+      // Import JSON
+      importJsonInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          const nextDonations = Array.isArray(parsed.donations)
+            ? parsed.donations
+                .filter((d) => d && isValidDateIso(d.date))
+                .map((d) => ({ id: String(d.id || createId('don')), date: d.date }))
+            : state.donations;
+          const nextFerritin = Array.isArray(parsed.ferritin)
+            ? parsed.ferritin
+                .filter((f) => f && isValidDateIso(f.date) && Number.isFinite(Number(f.value)) && Number(f.value) >= 0)
+                .map((f) => ({
+                  id: String(f.id || createId('fer')),
+                  date: f.date,
+                  value: Number(f.value),
+                  sample: Boolean(f.sample)
+                }))
+            : state.ferritin;
+
+          state = { donations: nextDonations, ferritin: nextFerritin };
+          saveState();
+          renderAll();
+          showToast('Import JSON effectué.', 'success');
+        } catch (err) {
+          showToast('Fichier JSON invalide.', 'error');
+        } finally {
+          importJsonInput.value = '';
+        }
+      });
+
+      // Réinitialisation en 2 clics (sans confirm())
+      resetDefaultsBtn.addEventListener('click', () => {
+        if (!pendingResetConfirm) {
+          pendingResetConfirm = true;
+          resetDefaultsBtn.textContent = 'Confirmer reset';
+          showToast('Cliquez à nouveau sur "Confirmer reset" pour restaurer les 5 dons initiaux.', 'info');
+          clearTimeout(resetConfirmTimer);
+          resetConfirmTimer = setTimeout(() => {
+            pendingResetConfirm = false;
+            resetDefaultsBtn.textContent = 'Réinitialiser';
+          }, 5000);
+          return;
+        }
+
+        pendingResetConfirm = false;
+        resetDefaultsBtn.textContent = 'Réinitialiser';
+        state = cloneDefaults();
+        editingDonationId = null;
+        editingFerritinId = null;
+        saveState();
+        renderAll();
+        showToast('Données réinitialisées aux valeurs par défaut.', 'success');
+      });
+
+      // Initialisation
+      const today = todayIso();
+      document.getElementById('donationDate').value = today;
+      document.getElementById('ferritinDate').value = today;
+      loadState();
+      renderAll();
+    })();
+  </script>
 </body>
 </html>
+```
