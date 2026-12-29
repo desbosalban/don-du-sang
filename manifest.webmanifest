@@ -1,0 +1,23 @@
+{
+  "name": "Suivi Dons & Ferritine",
+  "short_name": "Dons Ferritine",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#b91c1c",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23b91c1c'/%3E%3Cpath fill='%23fff' d='M96 34c34 45 54 71 54 96a54 54 0 0 1-108 0c0-25 20-51 54-96z'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23b91c1c'/%3E%3Cpath fill='%23fff' d='M256 90c90 120 144 190 144 256a144 144 0 0 1-288 0c0-66 54-136 144-256z'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
